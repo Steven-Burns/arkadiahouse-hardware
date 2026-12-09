@@ -40,7 +40,7 @@ switch:
   - platform: gpio
     name: "Switch 0"
     id: relay_0_id
-    restore_mode: RESTORE_DEFAULT_OFF
+    restore_mode: ALWAYS_OFF
     pin: 
       number: GPIO0
       inverted: true
