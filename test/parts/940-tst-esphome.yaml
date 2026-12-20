@@ -1,0 +1,163 @@
+substitutions:
+  device_hostname: 940-tst-esphome
+
+packages:
+  diagnostics: !include 
+    file: /workspace/include/diagnostics.yaml
+    vars:
+      builtin_led_pin: "GPIO2"
+  standard_device: !include
+    file: /workspace/include/standard-home-assistant-device.yaml
+  wifi: !include
+    file: /workspace/include/wifi.yaml
+
+esp32:
+  board: wemos_d1_mini32
+  toolchain: esp-idf   
+  framework:
+    type: esp-idf
+    advanced:
+      minimum_chip_revision: "3.1"
+      sram1_as_iram: true
+      flash_chip: generic
+
+esphome:
+  name: ${device_hostname}
+  friendly_name: "Round display test ${device_hostname[:3]}"
+  name_add_mac_suffix: false
+  project:
+    name: "ArkadiaHouse.Test"
+    version: "0.01"
+
+logger:
+
+spi:
+  clk_pin: GPIO14
+  mosi_pin: GPIO13
+
+display:
+  - platform: mipi_spi
+    id: display_id
+    model: GC9A01A
+    cs_pin: GPIO5
+    dc_pin: GPIO4
+    reset_pin: GPIO16
+    color_order: bgr
+    invert_colors: true
+    dimensions:
+      width: 240
+      height: 240
+    update_interval: never
+    show_test_card: false
+    auto_clear_enabled: false 
+#    rotation: 270
+# data_rate (Optional): The SPI data rate. Defaults to 10MHz but board presets may override this. 
+# The maximum achievable data rate will depend on the chip type (e.g. ESP32 vs ESP32-S3), the pins
+# used (on ESP32 using the default SPI pins allows higher rates), and the connection type (on-
+# board connections will support higher rates than long cables or DuPont wires.) If in doubt, start
+# with a low speed and test higher rates to find what works.
+
+font:
+  - file: "/workspace/res/fonts/spleen-5x8.bdf"
+    id: tiny_font
+  - file: "/workspace/res/fonts/Bahnschrift/bahnschrift.condensedsemibold.ttf"
+    id: large_font
+    size: 48
+    bpp: 4
+  # - file: "/workspace/res/fonts/Bahnschrift/bahnschrift.condensedsemibold.ttf"
+  #   id: small_font_id
+  #   size: 36
+  - file: "/workspace/res/fonts/Bahnschrift/bahnschrift.condensedsemibold.ttf"
+    id: med_font
+    size: 28
+    bpp: 4
+
+output:
+  - platform: ledc
+    pin: GPIO21
+    id: backlight_output
+    frequency: 1000 Hz
+
+light:
+  - platform: monochromatic
+    name: "Display Brightness"
+    id: display_brightness
+    output: backlight_output
+    default_transition_length: 0s
+    gamma_correct: 1.0
+    restore_mode: ALWAYS_ON
+    on_state:
+      - if:
+          condition: lvgl.is_paused
+          then:
+            - logger.log: "LVGL resuming"
+            - lvgl.resume:
+            - lvgl.widget.redraw:
+            - light.turn_on: display_brightness
+
+
+
+
+number:
+  - platform: template
+    name: Screen Timeout
+    optimistic: true
+    id: display_timeout
+    unit_of_measurement: "s"
+    initial_value: 45
+    restore_value: true
+    min_value: 10
+    max_value: 180
+    step: 5
+    mode: box
+
+lvgl:
+  displays:
+    - display_id
+  rotation: 270
+  default_font: tiny_font
+  style_definitions:
+    - id: tiny_label_style
+      text_font: tiny_font
+      align: center
+      text_color: 0x000000
+      bg_opa: 0
+      radius: 2
+      pad_all: 1
+    - id: med_label_style
+      text_font: med_font  
+      align: center
+      text_color: 0x000000
+      bg_opa: 0
+      radius: 2
+      pad_all: 1
+    - id: large_label_style
+      text_font: large_font  
+      align: center
+      text_color: 0x000000
+      bg_opa: 0
+      radius: 2
+      pad_all: 1
+  theme:
+    dark_mode: false
+  on_idle:
+    timeout: !lambda "return (id(display_timeout).state * 1000);"
+    then:
+      - logger.log: "LVGL is idle"
+      - light.turn_off: display_brightness
+      - lvgl.pause:
+      
+  pages:
+    - id: main_page
+      widgets:
+        - label:
+            styles: tiny_label_style
+            text: 'Hello World!'
+            y: -20
+        - label:
+            styles: med_label_style
+            text: 'Hello World!'
+        - label:
+            styles: large_label_style
+            text: 'ARKADIA HOUSE'
+            y: 30
