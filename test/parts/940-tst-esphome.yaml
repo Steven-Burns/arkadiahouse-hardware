@@ -64,9 +64,6 @@ font:
     id: large_font
     size: 48
     bpp: 4
-  # - file: "/workspace/res/fonts/Bahnschrift/bahnschrift.condensedsemibold.ttf"
-  #   id: small_font_id
-  #   size: 36
   - file: "/workspace/res/fonts/Bahnschrift/bahnschrift.condensedsemibold.ttf"
     id: med_font
     size: 28
@@ -94,8 +91,7 @@ light:
             - lvgl.resume:
             - lvgl.widget.redraw:
             - light.turn_on: display_brightness
-
-
+            - lvgl.page.next:
 
 
 number:
@@ -104,10 +100,10 @@ number:
     optimistic: true
     id: display_timeout
     unit_of_measurement: "s"
-    initial_value: 45
+    initial_value: 60
     restore_value: true
     min_value: 10
-    max_value: 180
+    max_value: 3600
     step: 5
     mode: box
 
@@ -134,7 +130,7 @@ lvgl:
     - id: large_label_style
       text_font: large_font  
       align: center
-      text_color: 0x000000
+      text_color: aqua
       bg_opa: 0
       radius: 2
       pad_all: 1
@@ -146,18 +142,126 @@ lvgl:
       - logger.log: "LVGL is idle"
       - light.turn_off: display_brightness
       - lvgl.pause:
+          show_snow: true      
       
   pages:
-    - id: main_page
+    # - id: main_page
+    #   widgets:
+    #     - label:
+    #         styles: tiny_label_style
+    #         text: 'Hello World!'
+    #         y: -20
+    #     - label:
+    #         styles: med_label_style
+    #         text: 'Hello World!'
+    #     - label:
+    #         styles: large_label_style
+    #         text: 'ARKADIA HOUSE WELCOMES YOU'
+    #         width: 240
+    #         long_mode: SCROLL_CIRCULAR
+    #         y: 30
+    - id: clock_page
       widgets:
-        - label:
-            styles: tiny_label_style
-            text: 'Hello World!'
-            y: -20
-        - label:
-            styles: med_label_style
-            text: 'Hello World!'
-        - label:
-            styles: large_label_style
-            text: 'ARKADIA HOUSE'
-            y: 30
+        - obj: # clock container
+            height: SIZE_CONTENT
+            width: 240
+            align: CENTER
+            pad_all: 0
+            border_width: 0
+            bg_color: 0xFFFFFF
+            widgets:
+              - meter: # clock face
+                  height: 230
+                  width: 230
+                  align: CENTER
+                  bg_opa: TRANSP
+                  border_width: 0
+                  text_color: 0x000000
+                  scales:
+                    - range_from: 0 # minutes scale
+                      range_to: 60
+                      angle_range: 360
+                      rotation: 270
+                      ticks:
+                        width: 1
+                        count: 61
+                        length: 10
+                        color: 0x000000
+                      indicators:
+                        - line:
+                            id: minute_hand
+                            width: 3
+                            color: 0xa6a6a6
+                            length: 96%
+                            value: 0
+                    - range_from: 1 # hours scale for labels
+                      range_to: 12
+                      angle_range: 330
+                      rotation: 300
+                      ticks:
+                        width: 1
+                        count: 12
+                        length: 1
+                        major:
+                          stride: 1
+                          width: 4
+                          length: 10
+                          color: 0xC0C0C0
+                          label_gap: 12
+                    - range_from: 0 # hi-res hours scale for hand
+                      range_to: 720
+                      angle_range: 360
+                      rotation: 270
+                      indicators:
+                        - line:
+                            id: hour_hand
+                            width: 5
+                            color: 0xa6a6a6
+                            length: 70%
+                            value: 0
+              - label:
+                  styles: med_label_style
+                  id: day_label
+                  y: -30
+              - label:
+                  id: date_label
+                  styles: med_label_style
+                  y: 30
+
+time:
+  - platform: homeassistant
+    id: time_comp
+    on_time_sync:
+      - script.execute: time_update
+    on_time:
+      - minutes: '*'
+        seconds: 0
+        then:
+          - script.execute: time_update
+
+script:
+  - id: time_update
+    then:
+      - lvgl.indicator.update:
+          id: minute_hand
+          value: !lambda |-
+            return id(time_comp).now().minute;
+      - lvgl.indicator.update:
+          id: hour_hand
+          value: !lambda |-
+            auto now = id(time_comp).now();
+            return std::fmod(now.hour, 12) * 60 + now.minute;
+      - lvgl.label.update:
+          id: date_label
+          text: !lambda |-
+            static const char * const mon_names[] = {"JAN", "FEB", "MAR", "APR", "MAY", "JUN",
+                                                     "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"};
+            static char date_buf[8];
+            auto now = id(time_comp).now();
+            snprintf(date_buf, sizeof(date_buf), "%s %2d", mon_names[now.month-1], now.day_of_month);
+            return date_buf;
+      - lvgl.label.update:
+          id: day_label
+          text: !lambda |-
+            static const char * const day_names[] = {"SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"};
+            return day_names[id(time_comp).now().day_of_week - 1];
