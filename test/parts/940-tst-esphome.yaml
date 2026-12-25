@@ -60,13 +60,14 @@ display:
 font:
   - file: "/workspace/res/fonts/spleen-5x8.bdf"
     id: tiny_font
-  - file: "/workspace/res/fonts/Bahnschrift/bahnschrift.condensedsemibold.ttf"
-    id: large_font
-    size: 48
+  - file: "/workspace/res/fonts/Bahnschrift/BahnschriftNumeralsNoDescenders-Regular.woff"
+    id: clock_numerals_font
+    size: 40
     bpp: 4
+    glyphs: [0123456789]
   - file: "/workspace/res/fonts/Bahnschrift/bahnschrift.condensedsemibold.ttf"
     id: med_font
-    size: 28
+    size: 24
     bpp: 4
 
 output:
@@ -110,8 +111,9 @@ number:
 lvgl:
   displays:
     - display_id
-  rotation: 270
+  rotation: 0
   default_font: tiny_font
+  debug_outline: false
   style_definitions:
     - id: tiny_label_style
       text_font: tiny_font
@@ -124,13 +126,6 @@ lvgl:
       text_font: med_font  
       align: center
       text_color: 0x000000
-      bg_opa: 0
-      radius: 2
-      pad_all: 1
-    - id: large_label_style
-      text_font: large_font  
-      align: center
-      text_color: aqua
       bg_opa: 0
       radius: 2
       pad_all: 1
@@ -171,12 +166,38 @@ lvgl:
             bg_color: 0xFFFFFF
             widgets:
               - meter: # clock face
-                  height: 230
-                  width: 230
+                  height: 240
+                  width: 240
                   align: CENTER
-                  bg_opa: TRANSP
-                  border_width: 0
+                  bg_opa: 0%
+                  border_width: 1
+                  pad_all: 0
                   text_color: 0x000000
+                  
+                  indicator:
+                    bg_opa: 30%
+                  ticks:
+                    # line and label attributes can go here to style the hour labels
+                    text_font: clock_numerals_font
+                    align: CENTER
+                    text_color: black       
+                    # text_line_space: 0
+                    pad_top: 5
+                    # pad_right: 5
+                    # pad_radial: 5
+                    # pad_bottom: 5
+                    # margin_bottom: 10
+                    # text_align: CENTER
+                    # text_decor: NONE
+                    # text_letter_space: 0
+                    # height: 0
+                    #translate_x: 0
+                    #translate_y: 0
+                    #translate_radial: 0
+                    #transform_pivot_x: 0
+                    #transform_pivot_y: 19
+                    # transform_rotation: 30
+                 
                   scales:
                     - range_from: 0 # minutes scale
                       range_to: 60
@@ -185,15 +206,17 @@ lvgl:
                       ticks:
                         width: 1
                         count: 61
-                        length: 10
-                        color: 0x000000
+                        length: 14
+                        color: gray
                       indicators:
                         - line:
                             id: minute_hand
-                            width: 3
-                            color: 0xa6a6a6
-                            length: 96%
+                            width: 6
+                            color: gray
+                            length: 98%
                             value: 0
+                            radial_offset: 0
+                            rounded: true
                     - range_from: 1 # hours scale for labels
                       range_to: 12
                       angle_range: 330
@@ -205,9 +228,10 @@ lvgl:
                         major:
                           stride: 1
                           width: 4
-                          length: 10
-                          color: 0xC0C0C0
-                          label_gap: 12
+                          length: 14
+                          color: black
+                          label_gap: 20
+                        
                     - range_from: 0 # hi-res hours scale for hand
                       range_to: 720
                       angle_range: 360
@@ -215,18 +239,33 @@ lvgl:
                       indicators:
                         - line:
                             id: hour_hand
-                            width: 5
-                            color: 0xa6a6a6
-                            length: 70%
+                            width: 8
+                            color: gray
+                            length: 55%
                             value: 0
-              - label:
-                  styles: med_label_style
-                  id: day_label
-                  y: -30
+                            opa: 100%
+                            rounded: true
+                            radial_offset: 0
               - label:
                   id: date_label
-                  styles: med_label_style
-                  y: 30
+                  text_font: med_font  
+                  align: RIGHT_MID
+                  text_align: RIGHT
+                  text_color: red
+                  bg_opa: 0
+                  pad_bottom: -8
+                  x: -50
+                  y: 0
+              - label:
+                  id: month_label
+                  text_font: med_font  
+                  align: LEFT_MID
+                  text_align: CENTER
+                  text_color: green
+                  bg_opa: 0
+                  pad_bottom: -8
+                  x: 60
+                  y: 0
 
 time:
   - platform: homeassistant
@@ -252,16 +291,17 @@ script:
             auto now = id(time_comp).now();
             return std::fmod(now.hour, 12) * 60 + now.minute;
       - lvgl.label.update:
-          id: date_label
+          id: month_label
           text: !lambda |-
             static const char * const mon_names[] = {"JAN", "FEB", "MAR", "APR", "MAY", "JUN",
                                                      "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"};
-            static char date_buf[8];
             auto now = id(time_comp).now();
-            snprintf(date_buf, sizeof(date_buf), "%s %2d", mon_names[now.month-1], now.day_of_month);
-            return date_buf;
+            return mon_names[now.month-1];
       - lvgl.label.update:
-          id: day_label
+          id: date_label
           text: !lambda |-
             static const char * const day_names[] = {"SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"};
-            return day_names[id(time_comp).now().day_of_week - 1];
+            static char date_buf[8];
+            auto now = id(time_comp).now();
+            snprintf(date_buf, sizeof(date_buf), "%s %2d", day_names[now.day_of_week - 1], now.day_of_month);
+            return date_buf;
